@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07070f">
+<title>PAST SELF</title>
+<style>
+  :root { --me:#5dffc8; --echo:#ff3d77; --gold:#ffd95a; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { position:fixed; inset:0; overflow:hidden; background:#07070f; color:#fff; touch-action:none; overscroll-behavior:none;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .hidden { display:none !important; }
+  button { font:inherit; color:#fff; cursor:pointer; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:14px; touch-action:manipulation; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  button:disabled { opacity:.35; cursor:default; }
+  .screen { position:fixed; inset:0; z-index:5; display:flex; overflow-y:auto; touch-action:pan-y; padding:16px; background:rgba(5,5,12,.72); }
+  .panel { margin:auto; width:min(400px,100%); display:flex; flex-direction:column; align-items:center; gap:11px; text-align:center; }
+  h1 { font-size:clamp(44px,min(15vw,13vh),84px); font-weight:900; font-style:italic; line-height:1; text-shadow:-5px 0 var(--echo),5px 0 var(--me); }
+  h2 { font-size:26px; font-style:italic; letter-spacing:.05em; }
+  .tag { font-size:14px; opacity:.85; line-height:1.5; }
+  .btn { width:min(300px,100%); min-height:48px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; font-size:15px; }
+  .btn:active { transform:scale(.96); }
+  .primary { min-height:58px; font-size:20px; border:0; color:#06140f; background:var(--me); box-shadow:0 0 28px rgba(93,255,200,.55); }
+  .row { display:flex; gap:10px; width:min(300px,100%); } .row .btn { flex:1; font-size:13px; }
+  .box { width:min(340px,100%); border:1px solid rgba(255,255,255,.14); border-radius:16px; padding:10px 14px; font-size:13px; text-align:left; background:rgba(255,255,255,.04); }
+  .box h3 { font-size:11px; letter-spacing:.18em; opacity:.6; margin-bottom:6px; }
+  .m { display:flex; justify-content:space-between; gap:10px; padding:3px 0; } .m b { color:var(--gold); white-space:nowrap; } .m.done { color:var(--gold); }
+  .skins { display:flex; gap:12px; justify-content:center; }
+  .skin { width:34px; height:34px; border-radius:50%; border:3px solid transparent; font-size:12px; font-weight:800; }
+  .skin.on { border-color:#fff; }
+  .skin:disabled { opacity:.45; }
+  .big { font-size:72px; font-weight:900; line-height:1; text-shadow:0 0 26px var(--me); }
+  .gold { color:var(--gold); font-weight:800; }
+  #hud { position:fixed; z-index:3; top:max(8px,env(safe-area-inset-top)); left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+  #hud .s { font-size:11px; letter-spacing:.12em; opacity:.85; min-width:100px; } #hud .s b { display:block; font-size:20px; }
+  #score { font-size:40px; font-weight:900; line-height:1; text-align:center; }
+  #combo { font-size:13px; font-weight:800; color:var(--gold); text-align:center; height:18px; }
+  .tools { display:flex; gap:8px; justify-content:flex-end; min-width:100px; pointer-events:auto; } .tools button { width:44px; height:44px; font-weight:900; }
+  #nova { position:fixed; z-index:3; left:50%; bottom:max(14px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(70vw,300px); height:70px;
+    border-radius:99px; font-weight:900; font-style:italic; font-size:22px; letter-spacing:.1em; border:2px solid var(--gold); overflow:hidden; }
+  #nova i { position:absolute; left:0; top:0; bottom:0; background:rgba(255,217,90,.28); }
+  #nova span { position:relative; }
+  #nova.ready { box-shadow:0 0 28px var(--gold); background:rgba(255,217,90,.25); }
+  @media (orientation:landscape) { #nova { left:auto; transform:none; right:14px; width:108px; height:108px; font-size:18px; } }
+  @media (orientation:landscape) and (max-height:560px) { .panel { gap:6px; width:min(640px,100%); } h1 { font-size:42px; } .btn { min-height:40px; } .primary { min-height:42px; } .big { font-size:38px; } h2 { font-size:20px; } .screen { padding:8px; } .box { padding:6px 12px; font-size:12px; } .m { padding:1px 0; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Past Self arena"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="s">BEST<b id="hBest">0</b><span id="hEcho">0 ECHOES</span></div>
+  <div><div id="score">0</div><div id="combo"></div></div>
+  <div class="tools"><button id="mute" aria-label="Sound">🔊</button><button id="pauseBtn" aria-label="Pause">❚❚</button></div>
+</div>
+<button id="nova" class="hidden"><i id="fill"></i><span>NOVA</span></button>
+
+<div id="menu" class="screen"><div class="panel">
+  <h1>PAST SELF</h1>
+  <p class="tag">Grab the gold shards. Every 7 seconds, the path you just took comes back as an <b style="color:var(--echo)">echo</b>. Don't touch yourself.</p>
+  <button class="btn primary" id="play">▶ Play</button>
+  <button class="btn" id="daily">Daily challenge</button>
+  <div class="tag" id="records"></div>
+  <div class="box"><h3>MISSIONS</h3><div id="missions"></div></div>
+  <div class="skins" id="skins" aria-label="Colors, unlocked by missions"></div>
+  <p class="tag" style="font-size:12px;opacity:.6">Drag, mouse or WASD to move. Skim past echoes for bonus.<br>Shards charge NOVA (button, second finger, click or Space). It wipes nearby echoes, and each one costs more.</p>
+</div></div>
+
+<div id="paused" class="screen hidden"><div class="panel">
+  <h2>PAUSED</h2>
+  <button class="btn primary" id="resume">Resume</button>
+  <button class="btn" id="quit">Main menu</button>
+</div></div>
+
+<div id="over" class="screen hidden"><div class="panel">
+  <h2 id="oTitle">CAUGHT BY YOUR PAST</h2>
+  <div class="big" id="oScore">0</div>
+  <div class="gold" id="oNote"></div>
+  <div class="tag" id="oStats"></div>
+  <div class="box"><h3>MISSIONS</h3><div id="oMissions"></div></div>
+  <button class="btn primary" id="again">↻ Again</button>
+  <div class="row"><button class="btn" id="share">Share</button><button class="btn" id="home">Menu</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+const TAU = Math.PI * 2, STEP = 1 / 120, LOOP = 7, MAXV = 560, MAXECHO = 16;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/* ---------- saved data ---------- */
+const MISSIONS = [
+  { k:'score',  text:n => `Score ${n} in one run`,              goals:[300, 1000, 2500, 5000, 10000, 18000] },
+  { k:'time',   text:n => `Survive ${n} seconds`,               goals:[25, 45, 60, 90, 120, 180] },
+  { k:'graze',  text:n => `Skim ${n} echoes in one run`,        goals:[3, 10, 20, 35, 60, 90] },
+  { k:'chain',  text:n => `Reach a x${n} chain`,                goals:[3, 5, 7, 9] },
+  { k:'blast',  text:n => `Wipe ${n} echoes with one NOVA`,     goals:[1, 2, 3, 4] },
+  { k:'shards', text:n => `Grab ${n} shards in one run`,        goals:[10, 25, 45, 70, 100] }
+];
+const SKINS = [['#5dffc8', 0], ['#5ab8ff', 2], ['#c58bff', 4], ['#ffb03a', 7], ['#ffffff', 10]];
+const KEY = 'pastself.v1';
+let save = { best:0, daily:{ date:'', best:0 }, tier:{}, done:0, skin:0, muted:false };
+try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const activeMissions = () => MISSIONS.filter(m => (save.tier[m.k] || 0) < m.goals.length).slice(0, 3)
+  .map(m => ({ ...m, goal: m.goals[save.tier[m.k] || 0] }));
+
+/* ---------- sound ---------- */
+let ac = null;
+function audio() {
+  try { const A = window.AudioContext || window.webkitAudioContext; if (!ac && A) ac = new A(); if (ac && ac.state === 'suspended') ac.resume(); } catch (e) {}
+}
+function tone(f0, f1, dur, type = 'sine', vol = 0.12, delay = 0) {
+  if (!ac || save.muted) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(vol, t + 0.01); a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(a); a.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const sfx = {
+  shard: n => { const f = 520 * Math.pow(1.122, Math.min(n, 10)); tone(f, f * 1.01, 0.1, 'triangle', 0.18); tone(f * 1.5, f * 1.5, 0.14, 'sine', 0.1, 0.05); },
+  graze: () => tone(1500, 2400, 0.06, 'square', 0.04),
+  loop:  () => { tone(330, 110, 0.35, 'sawtooth', 0.1); tone(110, 330, 0.35, 'sine', 0.1); },
+  ready: () => { tone(660, 660, 0.1, 'sine', 0.14); tone(990, 990, 0.2, 'sine', 0.14, 0.09); },
+  nova:  () => { tone(900, 50, 0.5, 'sawtooth', 0.2); tone(200, 1200, 0.3, 'sine', 0.15); },
+  die:   () => { tone(400, 40, 0.7, 'sawtooth', 0.25); tone(190, 30, 0.8, 'square', 0.12); },
+  win:   () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.14, i * 0.09))
+};
+
+/* ---------- layout ---------- */
+let W, H, DPR, S = 1, OX = 0, OY = 0, AW = 600, AH = 800;
+function layout() {
+  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * DPR; cv.height = H * DPR;
+  const land = W > H, l = land ? 14 : 10, r = land ? 136 : 10, t = land ? 76 : 84, b = land ? 12 : 100;
+  S = Math.max(0.1, Math.min((W - l - r) / AW, (H - t - b) / AH));
+  OX = l + (W - l - r - AW * S) / 2; OY = t + (H - t - b - AH * S) / 2;
+}
+addEventListener('resize', () => { if (state === 'menu') shape(); layout(); });
+function shape() { if (innerWidth > innerHeight) { AW = 820; AH = 560; } else { AW = 600; AH = 800; } }
+
+/* ---------- state ---------- */
+let state = 'menu', isDaily = false, seed = 1;
+let me, target, echoes, path, shard, shardN, t, loopT, sample, score, chain, chainT, maxChain, grazes, shards, charge, need, maxBlast, inv, shake = 0, deadT;
+let parts = [], rings = [], texts = [], trail = [], note = '', noteT = 0;
+const keys = {};
+
+function hash(n) { let x = Math.imul(seed ^ n, 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; return ((x ^ (x >>> 13)) >>> 0) / 4294967296; }
+function newShard() {
+  shardN++;
+  let x = 40 + hash(shardN * 2) * (AW - 80), y = 40 + hash(shardN * 2 + 1) * (AH - 80);
+  if (Math.hypot(x - me.x, y - me.y) < 200) { x = AW - x; y = AH - y; }
+  if (Math.hypot(x - me.x, y - me.y) < 120) x = me.x < AW / 2 ? AW - 60 : 60;
+  shard = { x, y, age: 0 };
+}
+function say(s, d = 2.6) { note = s; noteT = d; }
+
+function start(daily) {
+  audio(); shape();
+  if (daily) { AW = 600; AH = 800; }       // same arena for everyone, on every screen
+  layout();
+  isDaily = daily;
+  seed = daily ? [...today()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7) : (Math.random() * 1e9) | 0;
+  if (daily && save.daily.date !== today()) save.daily = { date: today(), best: 0 };
+  me = { x: AW / 2, y: AH / 2 }; target = { ...me };
+  echoes = []; path = [{ ...me }]; parts = []; rings = []; texts = []; trail = [];
+  t = loopT = sample = score = chain = chainT = maxChain = grazes = shards = charge = maxBlast = inv = shake = deadT = shardN = 0;
+  need = 7;
+  newShard(); say('Grab the gold shard', 3);
+  state = 'play'; screen(null);
+  $('hud').classList.remove('hidden'); $('nova').classList.remove('hidden'); $('pauseBtn').classList.remove('hidden');
+  hud();
+}
+
+/* ---------- play ---------- */
+function burst(x, y, color, n, pow) {
+  for (let i = 0; i < n && parts.length < 300; i++) {
+    const a = Math.random() * TAU, v = (0.3 + Math.random() * 0.7) * pow;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.3 + Math.random() * 0.5, color });
+  }
+}
+function echoPos(e, age) {
+  const n = e.path.length - 1, raw = (age * 30) % (2 * n), k = raw <= n ? raw : 2 * n - raw;   // forward, then rewind
+  const i = Math.min(n - 1, Math.floor(k)), f = k - i, a = e.path[i], b = e.path[i + 1];
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+}
+function add(points, x, y, color) { score += points; texts.push({ x, y, s: '+' + points, color, a: 0 }); }
+
+function nova() {
+  if (state !== 'play' || charge < need) return;
+  charge = 0; need += 4; inv = 0.7; shake = 12;
+  const R = 165, before = echoes.length;
+  echoes = echoes.filter(e => { if (!e.armed || dist(e.pos, me) > R) return true; burst(e.pos.x, e.pos.y, '#ff3d77', 26, 260); return false; });
+  const n = before - echoes.length;
+  maxBlast = Math.max(maxBlast, n);
+  if (n) add(n * 25, me.x, me.y - 30, '#ffd95a');
+  rings.push({ x: me.x, y: me.y, a: 0, r: R, color: '#ffd95a' });
+  sfx.nova(); hud();
+}
+
+function step(dt) {
+  t += dt; loopT += dt; inv = Math.max(0, inv - dt); shard.age += dt;
+  if (chain && (chainT -= dt) <= 0) chain = 0;
+
+  const kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+  const ky = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  if (kx || ky) { const m = Math.hypot(kx, ky); target.x = me.x + kx / m * 22; target.y = me.y + ky / m * 22; keys.used = true; }
+  else if (keys.used) { target.x = me.x; target.y = me.y; keys.used = false; }
+  target.x = clamp(target.x, 12, AW - 12); target.y = clamp(target.y, 12, AH - 12);
+  const dx = target.x - me.x, dy = target.y - me.y, d = Math.hypot(dx, dy), mv = Math.min(d, MAXV * dt);
+  if (d > 0.01) { me.x += dx / d * mv; me.y += dy / d * mv; }
+
+  if ((sample += 1) % 4 === 0) path.push({ x: me.x, y: me.y });
+  if (loopT >= LOOP) {
+    loopT -= LOOP;
+    echoes.push({ path, age: 0, armed: false, cool: 0, pos: { ...path[0] } });
+    if (echoes.length > MAXECHO) { const o = echoes.shift(); burst(o.pos.x, o.pos.y, '#ff3d77', 14, 120); }
+    path = [{ x: me.x, y: me.y }]; sample = 0;
+    sfx.loop();
+    if (echoes.length === 1) say("That echo is you. Don't touch it.");
+    if (echoes.length === 2) say('Every path you take comes back');
+  }
+
+  if (dist(me, shard) < 26) {
+    chain = chainT > 0 && chain ? chain + 1 : 1; chainT = 2.8; maxChain = Math.max(maxChain, chain); shards++;
+    add(10 * Math.min(chain, 10), shard.x, shard.y, '#ffd95a');
+    burst(shard.x, shard.y, '#ffd95a', 18, 220); sfx.shard(chain);
+    if (charge < need && ++charge === need) { sfx.ready(); say('NOVA ready: use it close to echoes', 2.4); }
+    newShard(); hud();
+  }
+
+  for (const e of echoes) {
+    e.age += dt; e.cool -= dt;
+    e.pos = echoPos(e, e.age);
+    const q = dist(e.pos, me);
+    if (!e.armed) { if (e.age > 1.3 && q > 60) e.armed = true; continue; }
+    if (q < 18 && !inv) return die();
+    if (q >= 18 && q < 38 && e.cool <= 0) {
+      e.cool = 1.5; grazes++;
+      add(5 * Math.max(1, Math.min(chain, 10)), me.x, me.y - 18, '#5dffc8');
+      burst((me.x + e.pos.x) / 2, (me.y + e.pos.y) / 2, '#ffffff', 6, 140); sfx.graze(); hud();
+    }
+  }
+}
+
+function die() {
+  state = 'dying'; deadT = 0; shake = 24;
+  burst(me.x, me.y, SKINS[save.skin][0], 90, 380); sfx.die();
+  if (navigator.vibrate && !save.muted) { try { navigator.vibrate(80); } catch (e) {} }
+  $('nova').classList.add('hidden'); $('pauseBtn').classList.add('hidden');
+}
+function finish() {
+  state = 'over';
+  const prev = isDaily ? save.daily.best : save.best;
+  if (isDaily) save.daily.best = Math.max(prev, score);
+  save.best = Math.max(save.best, score);
+  const got = { score, time: Math.floor(t), graze: grazes, chain: maxChain, blast: maxBlast, shards };
+  const list = activeMissions(); let won = 0;
+  const html = list.map(m => {
+    const ok = got[m.k] >= m.goal;
+    if (ok) { save.tier[m.k] = (save.tier[m.k] || 0) + 1; save.done++; won++; }
+    return `<div class="m ${ok ? 'done' : ''}"><span>${ok ? '✔ ' : ''}${m.text(m.goal)}</span><b>${Math.min(got[m.k], m.goal)}/${m.goal}</b></div>`;
+  }).join('');
+  persist();
+  if (won) sfx.win();
+  $('oMissions').innerHTML = html || 'All missions complete.';
+  $('oScore').textContent = score;
+  $('oNote').textContent = score > prev ? 'NEW ' + (isDaily ? 'DAILY ' : '') + 'BEST!' : prev ? `${prev - score + 1} more to beat your best` : '';
+  $('oStats').textContent = `${Math.floor(t)} s · ${shards} shards · ${grazes} skims · best chain x${Math.min(maxChain, 10)}`;
+  $('hud').classList.add('hidden');
+  screen('over');
+}
+
+/* ---------- screens ---------- */
+function screen(id) {
+  for (const s of ['menu', 'paused', 'over']) $(s).classList.toggle('hidden', s !== id);
+  if (document.activeElement) document.activeElement.blur();
+}
+function hud() {
+  $('score').textContent = score;
+  $('hBest').textContent = Math.max(isDaily ? save.daily.best : save.best, score);
+  $('hEcho').textContent = echoes.length + (echoes.length === 1 ? ' ECHO' : ' ECHOES');
+  $('combo').textContent = chain > 1 ? 'CHAIN x' + Math.min(chain, 10) : isDaily ? 'DAILY' : '';
+  $('fill').style.width = charge / need * 100 + '%';
+  $('nova').querySelector('span').textContent = charge >= need ? 'NOVA!' : `NOVA ${charge}/${need}`;
+  $('nova').classList.toggle('ready', charge >= need);
+  $('mute').textContent = save.muted ? '🔇' : '🔊';
+}
+function menu() {
+  state = 'menu'; shape(); layout(); echoes = []; parts = []; rings = []; texts = [];
+  $('hud').classList.add('hidden'); $('nova').classList.add('hidden');
+  const d = save.daily.date === today() ? save.daily.best : 0;
+  $('records').innerHTML = `Best <span class="gold">${save.best}</span> · Today's daily <span class="gold">${d}</span>`;
+  $('missions').innerHTML = activeMissions().map(m => `<div class="m"><span>${m.text(m.goal)}</span></div>`).join('') || 'All missions complete.';
+  $('skins').innerHTML = '';
+  SKINS.forEach(([color, need], i) => {
+    const b = document.createElement('button');
+    b.className = 'skin' + (save.skin === i ? ' on' : ''); b.style.background = color;
+    b.disabled = save.done < need; b.textContent = b.disabled ? need : '';
+    b.title = b.disabled ? `Complete ${need} missions` : 'Use this color';
+    b.setAttribute('aria-label', b.title);
+    b.onclick = () => { save.skin = i; persist(); menu(); };
+    $('skins').appendChild(b);
+  });
+  screen('menu');
+}
+const pause = () => { if (state === 'play') { state = 'paused'; for (const k in keys) delete keys[k]; screen('paused'); } };
+const resume = () => { if (state === 'paused') { state = 'play'; target = { ...me }; screen(null); } };
+
+async function share() {
+  const text = `PAST SELF${isDaily ? ' daily ' + today() : ''}: I scored ${score} and lasted ${Math.floor(t)} s before my own echo caught me. Beat that.`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); $('share').textContent = 'Copied!'; }
+  catch (e) { prompt('Copy your score:', text); }
+  setTimeout(() => $('share').textContent = 'Share', 1800);
+}
+
+/* ---------- input ---------- */
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  audio();
+  if (state !== 'play') return;
+  e.preventDefault();
+  if (e.pointerType === 'mouse') { if (e.button === 0) nova(); return; }
+  if (drag) return nova();                       // second finger
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  target = { ...me };
+});
+addEventListener('pointermove', e => {
+  if (state !== 'play') return;
+  if (e.pointerType === 'mouse') { target.x = (e.clientX - OX) / S; target.y = (e.clientY - OY) / S; return; }
+  if (!drag || e.pointerId !== drag.id) return;  // relative drag keeps your finger off the player
+  target.x = clamp(target.x + (e.clientX - drag.x) / S * 1.35, 12, AW - 12);
+  target.y = clamp(target.y + (e.clientY - drag.y) / S * 1.35, 12, AH - 12);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (drag && e.pointerId === drag.id) drag = null; });
+$('nova').addEventListener('pointerdown', e => { e.preventDefault(); nova(); });
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  const onBtn = document.activeElement && document.activeElement.tagName === 'BUTTON';
+  if (state === 'play' && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Space' && state === 'play') nova();
+  else if (e.code === 'Enter' && !onBtn && (state === 'menu' || state === 'over')) { e.preventDefault(); start(state === 'over' && isDaily); }
+  else if (e.code === 'KeyP' || e.code === 'Escape') state === 'paused' ? resume() : pause();
+});
+addEventListener('keyup', e => { delete keys[e.code]; });
+addEventListener('blur', pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('contextmenu', e => e.preventDefault());
+
+const click = (id, fn) => $(id).addEventListener('click', () => { audio(); fn(); });
+click('play', () => start(false)); click('daily', () => start(true)); click('again', () => start(isDaily));
+click('resume', resume); click('pauseBtn', pause); click('quit', menu); click('home', menu); click('share', share);
+click('mute', () => { save.muted = !save.muted; persist(); hud(); });
+
+/* ---------- drawing ---------- */
+function dot(x, y, r, color, alpha = 1) {
+  g.fillStyle = color;
+  g.globalAlpha = alpha * 0.16; g.beginPath(); g.arc(x, y, r * 2.4, 0, TAU); g.fill();
+  g.globalAlpha = alpha * 0.3;  g.beginPath(); g.arc(x, y, r * 1.6, 0, TAU); g.fill();
+  g.globalAlpha = alpha;        g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  g.globalAlpha = 1;
+}
+function draw(now) {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#07070f'; g.fillRect(0, 0, W, H);
+  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  g.setTransform(DPR * S, 0, 0, DPR * S, DPR * (OX + sx), DPR * (OY + sy));
+  g.fillStyle = '#0d0f1f'; g.fillRect(0, 0, AW, AH);
+  g.strokeStyle = '#1b2040'; g.lineWidth = 1; g.beginPath();
+  for (let x = 40; x < AW; x += 40) { g.moveTo(x, 0); g.lineTo(x, AH); }
+  for (let y = 40; y < AH; y += 40) { g.moveTo(0, y); g.lineTo(AW, y); }
+  g.stroke();
+  g.strokeStyle = '#3a4278'; g.lineWidth = 3; g.strokeRect(0, 0, AW, AH);
+
+  if (state === 'menu') {   // drifting echoes behind the menu
+    for (let i = 0; i < 6; i++) {
+      for (let k = 0; k < 10; k++) {
+        const a = now * (0.4 + i * 0.07) - k * 0.07 + i * 1.7;
+        dot(AW / 2 + Math.cos(a) * AW * 0.38, AH / 2 + Math.sin(a * 1.6 + i) * AH * 0.4, 9 - k * 0.7, i ? '#ff3d77' : SKINS[save.skin][0], 0.7 - k * 0.065);
+      }
+    }
+    return;
+  }
+  const color = SKINS[save.skin][0];
+  // loop timer
+  g.strokeStyle = '#ff3d77'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.lineTo(AW * loopT / LOOP, 0); g.stroke();
+  // the path being recorded right now
+  if (path.length > 1) {
+    g.strokeStyle = color; g.globalAlpha = 0.14 + (loopT > LOOP - 2 ? 0.25 : 0); g.lineWidth = 3; g.beginPath();
+    g.moveTo(path[0].x, path[0].y); for (const p of path) g.lineTo(p.x, p.y); g.stroke(); g.globalAlpha = 1;
+  }
+  // shard
+  const pr = 11 + Math.sin(now * 6) * 2;
+  g.save(); g.translate(shard.x, shard.y); dot(0, 0, 5, '#ffd95a', 0.7); g.rotate(now * 2);
+  g.fillStyle = '#ffd95a'; g.fillRect(-pr * 0.7, -pr * 0.7, pr * 1.4, pr * 1.4); g.restore();
+  g.strokeStyle = '#ffd95a'; g.lineWidth = 2; g.globalAlpha = Math.max(0, 1 - shard.age);
+  g.beginPath(); g.arc(shard.x, shard.y, 12 + shard.age * 50, 0, TAU); g.stroke(); g.globalAlpha = 1;
+  // echoes with short tails
+  for (const e of echoes) {
+    if (e.armed) for (let k = 7; k > 0; k--) { const p = echoPos(e, Math.max(0, e.age - k * 0.035)); g.fillStyle = '#ff3d77'; g.globalAlpha = 0.3 - k * 0.035; g.beginPath(); g.arc(p.x, p.y, 10 - k, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+    if (e.armed) { dot(e.pos.x, e.pos.y, 11, '#ff3d77'); g.fillStyle = '#2a0713'; g.fillRect(e.pos.x - 5, e.pos.y - 3, 3, 5); g.fillRect(e.pos.x + 2, e.pos.y - 3, 3, 5); }
+    else { g.strokeStyle = '#ff3d77'; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.arc(e.pos.x, e.pos.y, 11, 0, TAU); g.stroke(); g.setLineDash([]); }
+  }
+  // player
+  if (state !== 'dying' && state !== 'over') {
+    trail.forEach((p, i) => { g.fillStyle = color; g.globalAlpha = i / trail.length * 0.4; g.beginPath(); g.arc(p.x, p.y, 10 * i / trail.length, 0, TAU); g.fill(); });
+    g.globalAlpha = 1;
+    dot(me.x, me.y, 11, color, inv && Math.sin(now * 40) > 0 ? 0.4 : 1);
+    g.fillStyle = '#07140f'; g.fillRect(me.x - 5, me.y - 3, 3, 6); g.fillRect(me.x + 2, me.y - 3, 3, 6);
+    if (charge >= need) { g.strokeStyle = '#ffd95a'; g.lineWidth = 2; g.beginPath(); g.arc(me.x, me.y, 20 + Math.sin(now * 8) * 2, 0, TAU); g.stroke(); }
+  }
+  for (const r of rings) { g.strokeStyle = r.color; g.lineWidth = 9 * (1 - r.a / 0.45); g.beginPath(); g.arc(r.x, r.y, r.r * Math.min(1, r.a / 0.3), 0, TAU); g.stroke(); }
+  for (const p of parts) { g.globalAlpha = clamp(p.l * 2, 0, 1); g.fillStyle = p.color; g.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  g.textAlign = 'center'; g.font = '900 20px system-ui,sans-serif';
+  for (const x of texts) { g.globalAlpha = 1 - x.a / 0.8; g.fillStyle = x.color; g.fillText(x.s, clamp(x.x, 30, AW - 30), x.y - x.a * 45); }
+  if (noteT > 0 && state === 'play') { g.globalAlpha = Math.min(1, noteT); g.fillStyle = '#fff'; g.font = '800 24px system-ui,sans-serif'; g.fillText(note, AW / 2, 56); }
+  g.globalAlpha = 1;
+}
+
+/* ---------- loop ---------- */
+let last = 0, acc = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms;
+  if (state !== 'paused') {
+    if (state === 'play') {
+      acc += dt;
+      while (acc >= STEP && state === 'play') { acc -= STEP; step(STEP); }
+      trail.push({ x: me.x, y: me.y }); if (trail.length > 14) trail.shift();
+      noteT -= dt;
+      $('combo').textContent = chain > 1 ? 'CHAIN x' + Math.min(chain, 10) : isDaily ? 'DAILY' : '';
+    } else if (state === 'dying' && (deadT += dt) > 0.8) finish();
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.l -= dt; }
+    parts = parts.filter(p => p.l > 0);
+    for (const r of rings) r.a += dt; rings = rings.filter(r => r.a < 0.45);
+    for (const x of texts) x.a += dt; texts = texts.filter(x => x.a < 0.8);
+    shake *= Math.exp(-7 * dt);
+  }
+  draw(ms / 1000);
+}
+shape(); layout(); menu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
